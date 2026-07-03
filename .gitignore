@@ -1,0 +1,26 @@
+# Individual-level voter data — not needed to run the analysis.
+# The turnout aggregates in data/processed/ were derived from these files.
+data/raw/Registered_Voters_With_History.csv
+data/raw/Registered_Voter_List.csv
+
+# R environment artifacts
+.RData
+.RData*
+.Rhistory
+.Rproj.user/
+*.Rproj
+
+# RStudio / IDE metadata
+.idea/
+
+# knitr intermediate output
+analysis/*_files/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# Large source files that should not be redistributed
+*.xlsx
+*.kmz
+*.parquet

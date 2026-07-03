@@ -1,0 +1,719 @@
+---
+title: "Evolving Electoral Dynamics in Travis County: Analyzing Voter Turnout and Participation Trends"
+author: "Jonathan Booker"
+date: "12/13/2024"
+output: pdf_document
+---
+
+# Abstract
+
+This study examines voter turnout and electoral participation trends in Travis County, Texas, across five general election cycles from 2008 to 2024, with a focus on precinct-level dynamics. By analyzing voter registration data, turnout rates, and spatial patterns, this report identifies significant variations in voting behavior across urban, suburban, and rural areas. Central Austin precincts consistently maintained high voter engagement, with Democratic candidates receiving overwhelming support. In contrast, rural precincts remained Republican strongholds, despite experiencing notable turnout declines in 2024 compared to 2020. Suburban precincts emerged as pivotal battlegrounds, reflecting shifting demographics and evolving political dynamics.
+
+The findings reveal that voter turnout peaked in 2020 due to expanded voting options during the COVID-19 pandemic but declined significantly in 2024, particularly in suburban and rural precincts. These trends underscore the importance of tailored outreach efforts and data-driven strategies to address turnout disparities and foster broader electoral participation. 
+
+This analysis provides actionable insights for policymakers and political parties, emphasizing the need to sustain engagement in urban areas, enhance competitiveness in suburban precincts, and address turnout challenges in rural regions. By bridging geographic and demographic divides, stakeholders can ensure a more inclusive and representative democratic process in Travis County.
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = FALSE)
+library(readr)
+library(dplyr)
+library(ggplot2)
+library(sf)
+library(tidyverse)
+library(tidyr)
+library(knitr)
+library(broom)
+library(gridExtra)
+library(patchwork)
+library(xml2)
+
+# Pre-aggregated precinct-level turnout (derived from Travis County voter file;
+# see README for data source and provenance).
+voter_turnout <- read_csv(
+  "../data/processed/voter_turnout_by_precinct.csv",
+  col_types = cols(PCTCOD = col_character(), .default = col_double())
+)
+
+geo_precincts <- read_sf("../data/raw/travis_precincts.geojson")
+
+# ---- dead code below kept for reference only; col_types_spec was used to ----
+# ---- read the raw 600 MB voter file before turnout was pre-aggregated.    ----
+if (FALSE) { col_types_spec <- cols_only(
+  VUIDNO = col_double(),       # Voter unique ID as double
+  PCTCOD = col_character(),    # Precinct code as character
+  PCTSPT = col_integer(),      # Precinct split as integer
+  EDRDAT = col_date(format = "%m/%d/%Y"),  # Registration date in mm/dd/yyyy
+  GENDER = col_character(),
+  LSTNAM = col_character(),
+  NAMPFX = col_character(),
+  FSTNAM = col_character(),
+  MIDNAM = col_character(),
+  BLKNUM = col_character(),
+  STRPRE = col_character(),
+  STRDIR = col_character(),
+  STRNAM = col_character(),
+  STRTYP = col_character(),
+  UNITYP = col_character(),
+  UNITNO = col_character(),
+  RSCITY = col_character(),
+  RSTATE = col_character(),
+  RZIPCD = col_character(),
+  `RZIP+4` = col_character(),
+  ADDRID = col_character(),
+  REFDAT = col_date(format = "%m/%d/%Y"),  # Reference date in mm/dd/yyyy
+  MLADD1 = col_character(),
+  MLADD2 = col_character(),
+  MLCITY = col_character(),
+  MLSTAT = col_character(),
+  MZIPCD = col_character(),
+  `MZIP+4` = col_character(),
+  MLCTRY = col_character(),
+  MCHGDT = col_date(format = "%m/%d/%Y"),  # Change date in mm/dd/yyyy
+  SUSIND = col_character(),
+  SUPRES = col_character(),
+  DIST01 = col_character(),
+  DIST02 = col_character(),
+  DIST03 = col_character(),
+  DIST04 = col_character(),
+  DIST05 = col_character(),
+  DIST06 = col_character(),
+  DIST07 = col_character(),
+  DIST08 = col_character(),
+  DIST09 = col_character(),
+  DIST10 = col_character(),
+  DIST11 = col_character(),
+  DIST12 = col_character(),
+  DIST13 = col_character(),
+  DIST14 = col_character(),
+  DIST15 = col_character(),
+  DIST16 = col_character(),
+  DIST17 = col_character(),
+  DIST18 = col_character(),
+  DIST19 = col_character(),
+  DIST20 = col_character(),
+  DIST21 = col_character(),
+  DIST22 = col_character(),
+  DIST23 = col_character(),
+  DIST24 = col_character(),
+  GR24VOTED = col_date(format = "%Y%m%d"),
+  GR24PLACE = col_integer(),
+  GR24PARTY = col_character(),
+  G24VOTED = col_date(format = "%Y%m%d"),
+  G24PLACE = col_integer(),
+  G24PARTY = col_character(),
+  LR24VOTED = col_date(format = "%Y%m%d"),
+  LR24PLACE = col_integer(),
+  LR24PARTY = col_character(),
+  PR24VOTED = col_date(format = "%Y%m%d"),
+  PR24PLACE = col_integer(),
+  PR24PARTY = col_character(),
+  L24VOTED = col_date(format = "%Y%m%d"),
+  L24PLACE = col_integer(),
+  L24PARTY = col_character(),
+  P24VOTED = col_date(format = "%Y%m%d"),
+  P24PLACE = col_integer(),
+  P24PARTY = col_character(),
+  G23VOTED = col_date(format = "%Y%m%d"),
+  G23PLACE = col_integer(),
+  G23PARTY = col_character(),
+  L23VOTED = col_date(format = "%Y%m%d"),
+  L23PLACE = col_integer(),
+  L23PARTY = col_character(),
+  GR22VOTED = col_date(format = "%Y%m%d"),
+  GR22PLACE = col_integer(),
+  GR22PARTY = col_character(),
+  G22VOTED = col_date(format = "%Y%m%d"),
+  G22PLACE = col_integer(),
+  G22PARTY = col_character(),
+  PR22VOTED = col_date(format = "%Y%m%d"),
+  PR22PLACE = col_integer(),
+  PR22PARTY = col_character(),
+  P22VOTED = col_date(format = "%Y%m%d"),
+  P22PLACE = col_integer(),
+  P22PARTY = col_character(),
+  SE22VOTED = col_date(format = "%Y%m%d"),
+  SE22PLACE = col_integer(),
+  SE22PARTY = col_character(),
+  G21VOTED = col_date(format = "%Y%m%d"),
+  G21PLACE = col_integer(),
+  G21PARTY = col_character(),
+  GR20VOTED = col_date(format = "%Y%m%d"),
+  GR20PLACE = col_integer(),
+  GR20PARTY = col_character(),
+  G20VOTED = col_date(format = "%Y%m%d"),
+  G20PLACE = col_integer(),
+  G20PARTY = col_character(),
+  PR20VOTED = col_date(format = "%Y%m%d"),
+  PR20PLACE = col_integer(),
+  PR20PARTY = col_character(),
+  P20VOTED = col_date(format = "%Y%m%d"),
+  P20PLACE = col_integer(),
+  P20PARTY = col_character(),
+  G19VOTED = col_date(format = "%Y%m%d"),
+  G19PLACE = col_integer(),
+  G19PARTY = col_character(),
+  GA19VOTED = col_date(format = "%Y%m%d"),
+  GA19PLACE = col_integer(),
+  GA19PARTY = col_character(),
+  GR18VOTED = col_date(format = "%Y%m%d"),
+  GR18PLACE = col_integer(),
+  GR18PARTY = col_character(),
+  G18VOTED = col_date(format = "%Y%m%d"),
+  G18PLACE = col_integer(),
+  G18PARTY = col_character(),
+  PR18VOTED = col_date(format = "%Y%m%d"),
+  PR18PLACE = col_integer(),
+  PR18PARTY = col_character(),
+  P18VOTED = col_date(format = "%Y%m%d"),
+  P18PLACE = col_integer(),
+  P18PARTY = col_character(),
+  G17VOTED = col_date(format = "%Y%m%d"),
+  G17PLACE = col_integer(),
+  G17PARTY = col_character(),
+  GA17VOTED = col_date(format = "%Y%m%d"),
+  GA17PLACE = col_integer(),
+  GA17PARTY = col_character(),
+  GR16VOTED = col_date(format = "%Y%m%d"),
+  GR16PLACE = col_integer(),
+  GR16PARTY = col_character(),
+  G16VOTED = col_date(format = "%Y%m%d"),
+  G16PLACE = col_integer(),
+  G16PARTY = col_character(),
+  SE16VOTED = col_date(format = "%Y%m%d"),
+  SE16PLACE = col_integer(),
+  SE16PARTY = col_character(),
+  PR16VOTED = col_date(format = "%Y%m%d"),
+  PR16PLACE = col_integer(),
+  PR16PARTY = col_character(),
+  GA16VOTED = col_date(format = "%Y%m%d"),
+  GA16PLACE = col_integer(),
+  GA16PARTY = col_character(),
+  P16VOTED = col_date(format = "%Y%m%d"),
+  P16PLACE = col_integer(),
+  P16PARTY = col_character(),
+  SE15VOTED = col_date(format = "%Y%m%d"),
+  SE15PLACE = col_integer(),
+  SE15PARTY = col_character(),
+  G15VOTED = col_date(format = "%Y%m%d"),
+  G15PLACE = col_integer(),
+  G15PARTY = col_character(),
+  GA15VOTED = col_date(format = "%Y%m%d"),
+  GA15PLACE = col_integer(),
+  GA15PARTY = col_character(),
+  GR14VOTED = col_date(format = "%Y%m%d"),
+  GR14PLACE = col_integer(),
+  GR14PARTY = col_character(),
+  G14VOTED = col_date(format = "%Y%m%d"),
+  G14PLACE = col_integer(),
+  G14PARTY = col_character(),
+  PR14VOTED = col_date(format = "%Y%m%d"),
+  PR14PLACE = col_integer(),
+  PR14PARTY = col_character(),
+  GA14VOTED = col_date(format = "%Y%m%d"),
+  GA14PLACE = col_integer(),
+  GA14PARTY = col_character(),
+  P14VOTED = col_date(format = "%Y%m%d"),
+  P14PLACE = col_integer(),
+  P14PARTY = col_character(),
+  GR13VOTED = col_date(format = "%Y%m%d"),
+  GR13PLACE = col_integer(),
+  GR13PARTY = col_character(),
+  G13VOTED = col_date(format = "%Y%m%d"),
+  G13PLACE = col_integer(),
+  G13PARTY = col_character(),
+  GA13VOTED = col_date(format = "%Y%m%d"),
+  GA13PLACE = col_integer(),
+  GA13PARTY = col_character(),
+  G12VOTED = col_date(format = "%Y%m%d"),
+  G12PLACE = col_integer(),
+  G12PARTY = col_character(),
+  PR12VOTED = col_date(format = "%Y%m%d"),
+  PR12PLACE = col_integer(),
+  PR12PARTY = col_character(),
+  P12VOTED = col_date(format = "%Y%m%d"),
+  P12PLACE = col_integer(),
+  P12PARTY = col_character(),
+  GA12VOTED = col_date(format = "%Y%m%d"),
+  GA12PLACE = col_integer(),
+  GA12PARTY = col_character(),
+  SE12VOTED = col_date(format = "%Y%m%d"),
+  SE12PLACE = col_integer(),
+  SE12PARTY = col_character(),
+  G11VOTED = col_date(format = "%Y%m%d"),
+  G11PLACE = col_integer(),
+  G11PARTY = col_character(),
+  GR11VOTED = col_date(format = "%Y%m%d"),
+  GR11PLACE = col_integer(),
+  GR11PARTY = col_character(),
+  GA11VOTED = col_date(format = "%Y%m%d"),
+  GA11PLACE = col_integer(),
+  GA11PARTY = col_character(),
+  G10VOTED = col_date(format = "%Y%m%d"),
+  G10PLACE = col_integer(),
+  G10PARTY = col_character(),
+  GR10VOTED = col_date(format = "%Y%m%d"),
+  GR10PLACE = col_integer(),
+  GR10PARTY = col_character(),
+  GA10VOTED = col_date(format = "%Y%m%d"),
+  GA10PLACE = col_integer(),
+  GA10PARTY = col_character(),
+  PR10VOTED = col_date(format = "%Y%m%d"),
+  PR10PLACE = col_integer(),
+  PR10PARTY = col_character(),
+  P10VOTED = col_date(format = "%Y%m%d"),
+  P10PLACE = col_integer(),
+  P10PARTY = col_character(),
+  G09VOTED = col_date(format = "%Y%m%d"),
+  G09PLACE = col_integer(),
+  G09PARTY = col_character(),
+  GA09VOTED = col_date(format = "%Y%m%d"),
+  GA09PLACE = col_integer(),
+  GA09PARTY = col_character(),
+  G08VOTED = col_date(format = "%Y%m%d"),
+  G08PLACE = col_integer(),
+  G08PARTY = col_character(),
+  GR08VOTED = col_date(format = "%Y%m%d"),
+  GR08PLACE = col_integer(),
+  GR08PARTY = col_character(),
+  GA08VOTED = col_date(format = "%Y%m%d"),
+  GA08PLACE = col_integer(),
+  GA08PARTY = col_character(),
+  PR08VOTED = col_date(format = "%Y%m%d"),
+  PR08PLACE = col_integer(),
+  PR08PARTY = col_character(),
+  P08VOTED = col_date(format = "%Y%m%d"),
+  P08PLACE = col_integer(),
+  P08PARTY = col_character(),
+  G07VOTED = col_date(format = "%Y%m%d"),
+  G07PLACE = col_integer(),
+  G07PARTY = col_character(),
+  GA07VOTED = col_date(format = "%Y%m%d"),
+  GA07PLACE = col_integer(),
+  GA07PARTY = col_character(),
+  G06VOTED = col_date(format = "%Y%m%d"),
+  G06PLACE = col_integer(),
+  G06PARTY = col_character(),
+  GA06VOTED = col_date(format = "%Y%m%d"),
+  GA06PLACE = col_integer(),
+  GA06PARTY = col_character(),
+  PR06VOTED = col_date(format = "%Y%m%d"),
+  PR06PLACE = col_integer(),
+  PR06PARTY = col_character(),
+  P06VOTED = col_date(format = "%Y%m%d"),
+  P06PLACE = col_integer(),
+  P06PARTY = col_character(),
+  GLR6VOTED = col_date(format = "%Y%m%d"),
+  GLR6PLACE = col_integer(),
+  GLR6PARTY = col_character(),
+  GL06VOTED = col_date(format = "%Y%m%d"),
+  GL06PLACE = col_integer(),
+  GL06PARTY = col_character(),
+  G05VOTED = col_date(format = "%Y%m%d"),
+  G05PLACE = col_integer(),
+  G05PARTY = col_character(),
+    GR05VOTED = col_date(format = "%Y%m%d"),
+  GR05PLACE = col_integer(),
+  GR05PARTY = col_character(),
+  GA05VOTED = col_date(format = "%Y%m%d"),
+  GA05PLACE = col_integer(),
+  GA05PARTY = col_character(),
+  G04VOTED = col_date(format = "%Y%m%d"),
+  G04PLACE = col_integer(),
+  G04PARTY = col_character(),
+  GA04VOTED = col_date(format = "%Y%m%d"),
+  GA04PLACE = col_integer(),
+  GA04PARTY = col_character(),
+  PR04VOTED = col_date(format = "%Y%m%d"),
+  PR04PLACE = col_integer(),
+  PR04PARTY = col_character(),
+  P04VOTED = col_date(format = "%Y%m%d"),
+  P04PLACE = col_integer(),
+  P04PARTY = col_character(),
+  G03VOTED = col_date(format = "%Y%m%d"),
+  G03PLACE = col_integer(),
+  G03PARTY = col_character(),
+  GR03VOTED = col_date(format = "%Y%m%d"),
+  GR03PLACE = col_integer(),
+  GR03PARTY = col_character(),
+  GA03VOTED = col_date(format = "%Y%m%d"),
+  GA03PLACE = col_integer(),
+  GA03PARTY = col_character(),
+  SE03VOTED = col_date(format = "%Y%m%d"),
+  SE03PLACE = col_integer(),
+  SE03PARTY = col_character(),
+  G02VOTED = col_date(format = "%Y%m%d"),
+  G02PLACE = col_integer(),
+  G02PARTY = col_character(),
+  PR02VOTED = col_date(format = "%Y%m%d"),
+  PR02PLACE = col_integer(),
+  PR02PARTY = col_character(),
+  P02VOTED = col_date(format = "%Y%m%d"),
+  P02PLACE = col_integer(),
+  P02PARTY = col_character(),
+  G01VOTED = col_date(format = "%Y%m%d"),
+  G01PLACE = col_integer(),
+  G01PARTY = col_character(),
+  G00VOTED = col_date(format = "%Y%m%d"),
+  G00PLACE = col_integer(),
+  G00PARTY = col_character(),
+  PR00VOTED = col_date(format = "%Y%m%d"),
+  PR00PLACE = col_integer(),
+  PR00PARTY = col_character(),
+  P00VOTED = col_date(format = "%Y%m%d"),
+  P00PLACE = col_integer(),
+  P00PARTY = col_character(),
+  G99VOTED = col_date(format = "%Y%m%d"),
+  G99PLACE = col_integer(),
+  G99PARTY = col_character(),
+  G98VOTED = col_date(format = "%Y%m%d"),
+  G98PLACE = col_integer(),
+  G98PARTY = col_character(),
+  GA98VOTED = col_date(format = "%Y%m%d"),
+  GA98PLACE = col_integer(),
+  GA98PARTY = col_character(),
+  PR98VOTED = col_date(format = "%Y%m%d"),
+  PR98PLACE = col_integer(),
+  PR98PARTY = col_character(),
+  P98VOTED = col_date(format = "%Y%m%d"),
+  P98PLACE = col_integer(),
+  P98PARTY = col_character(),
+  GC97VOTED = col_date(format = "%Y%m%d"),
+  GC97PLACE = col_integer(),
+  GC97PARTY = col_character(),
+  GA97VOTED = col_date(format = "%Y%m%d"),
+  GA97PLACE = col_integer(),
+  GA97PARTY = col_character(),
+  G96VOTED = col_date(format = "%Y%m%d"),
+  G96PLACE = col_integer(),
+  G96PARTY = col_character(),
+  SE96VOTED = col_date(format = "%Y%m%d"),
+  SE96PLACE = col_integer(),
+  SE96PARTY = col_character(),
+  PR96VOTED = col_date(format = "%Y%m%d"),
+  PR96PLACE = col_integer(),
+  PR96PARTY = col_character(),
+  P96VOTED = col_date(format = "%Y%m%d"),
+  P96PLACE = col_integer(),
+  P96PARTY = col_character(),
+  G94VOTED = col_date(format = "%Y%m%d"),
+  G94PLACE = col_integer(),
+  G94PARTY = col_character(),
+  P94VOTED = col_date(format = "%Y%m%d"),
+  P94PLACE = col_integer(),
+  P94PARTY = col_character(),
+  G92VOTED = col_date(format = "%Y%m%d"),
+  G92PLACE = col_integer(),
+  G92PARTY = col_character(),
+  P92VOTED = col_date(format = "%Y%m%d"),
+  P92PLACE = col_integer(),
+  P92PARTY = col_character(),
+  G90VOTED = col_date(format = "%Y%m%d"),
+  G90PLACE = col_integer(),
+  G90PARTY = col_character(),
+  P90VOTED = col_date(format = "%Y%m%d"),
+  P90PLACE = col_integer(),
+  P90PARTY = col_character()
+) } # end if (FALSE)
+
+```
+
+# Introduction
+
+This report examines voter turnout trends in Travis County, Texas, across general elections from 2008 to 2024. By analyzing voter turnout data for all elections and precinct-level results for the 2024 general election, we aim to identify patterns and factors influencing electoral participation over time.
+
+# Methodology
+
+Voter turnout data were compiled at the precinct level for the general elections held in 2008, 2012, 2016, 2020, and 2024. Turnout rates were calculated by dividing the number of votes cast by the number of registered voters in each precinct. For the 2024 election, precinct-level results were used to analyze candidate vote shares and margins of victory. Geographic precinct data were integrated with voter data to enable spatial analysis.
+
+# Data Preparation
+
+```{r geoplot, warning=FALSE, message=FALSE}
+# Function to extract precinct-level data
+extract_precinct_data <- function(xml_data) {
+  contests <- xml_find_all(xml_data, ".//Contest")
+  
+  contests_data <- map_df(contests, function(contest) {
+    race_name <- xml_attr(contest, "text")  # Race name
+    
+    # Find candidates (Choice nodes)
+    choices <- xml_find_all(contest, ".//Choice")
+    candidates_data <- map_df(choices, function(choice) {
+      candidate_name <- xml_attr(choice, "text")
+      party <- xml_attr(choice, "party")
+      
+      # Extract VoteType data
+      vote_types <- xml_find_all(choice, ".//VoteType")
+      vote_types_data <- map_df(vote_types, function(vote_type) {
+        vote_type_name <- xml_attr(vote_type, "name")  # e.g., Ballot by Mail
+        precincts <- xml_find_all(vote_type, ".//Precinct")
+        
+        # Extract Precinct data
+        precincts_data <- map_df(precincts, function(precinct) {
+          precinct_name <- xml_attr(precinct, "name")
+          votes <- as.integer(xml_attr(precinct, "votes"))
+          
+          data.frame(
+            Race = race_name,
+            Candidate = candidate_name,
+            Party = party,
+            Precinct = precinct_name,
+            VoteType = vote_type_name,
+            Votes = votes,
+            stringsAsFactors = FALSE
+          )
+        })
+        
+        return(precincts_data)
+      })
+      
+      return(vote_types_data)
+    })
+    
+    return(candidates_data)
+  })
+  
+  return(contests_data)
+}
+
+# Load the XML file
+xml_file <- "../data/raw/detail.xml"
+xml_data <- read_xml(xml_file)
+
+# Extract the data
+precinct_data <- extract_precinct_data(xml_data)
+
+# Pivot the data to have VoteType as columns
+precinct_wide <- precinct_data %>%
+  pivot_wider(
+    id_cols = c(Race, Candidate, Party, Precinct), # Keep these columns fixed
+    names_from = VoteType,                         # Use VoteType as column names
+    values_from = Votes,                           # Use Votes as values
+    values_fill = list(Votes = 0)                  # Fill missing values with 0
+  )
+
+# Summarize total votes in each precinct (for all candidates combined)
+total_votes_per_precinct <- precinct_wide %>%
+  filter(Race == "President / Vice President") %>%
+  group_by(Race, Candidate, Precinct) %>%
+  summarise(TotalVotes = sum(c_across(`Ballot by Mail`:`ED Provisional`),
+                             na.rm = TRUE), .groups = "drop") %>%
+  pivot_wider(
+    names_from = Candidate,
+    values_from = TotalVotes,
+    values_fill = list(TotalVotes = 0)
+  )
+
+# Calculate the percentage of votes for each candidate in each precinct
+total_votes_per_precinct <- total_votes_per_precinct %>%
+  rowwise() %>%
+  mutate(TotalVotes = sum(c_across(-c(Race, Precinct)), na.rm = TRUE)) %>%
+  mutate(across(-c(Race, Precinct, TotalVotes), 
+                ~ . / TotalVotes * 100,
+                .names = "Pct_{.col}")) %>%
+  ungroup()
+
+kamala_column <- "Pct_(D) Kamala D. Harris"
+trump_column <- "Pct_(R) Donald J. Trump"
+
+total_votes_per_precinct <- total_votes_per_precinct %>%
+  rowwise() %>%
+  mutate(Pct_Margin = get(kamala_column) - get(trump_column))
+
+geo_precincts <- geo_precincts %>%
+  left_join(total_votes_per_precinct, by = c("Precinct" = "Precinct"))
+
+# Join the voter turnout data with the precinct geometries
+geo_precincts <- geo_precincts %>%
+  left_join(voter_turnout, by = c("Precinct" = "PCTCOD"))
+```
+
+# Changes in Voter Turnout Over Time
+
+The following maps illustrate changes in voter turnout rates across Travis County precincts for the general elections held in 2008, 2012, 2016, 2020, and 2024. The color gradient represents the change in turnout rates from the previous presidential election, with red indicating a decrease and blue an increase.
+
+```{r turnout_map}
+# Plot the voter turnout rates for each election year
+generate_turnout_map <- function(election_year) {
+  ggplot(geo_precincts) +
+    geom_sf(aes(fill = .data[[paste0("TurnoutRateChange", election_year)]]), 
+            size = 0.2, color = "black") +
+  scale_fill_gradient2(
+    low = "red", mid = "white", high = "blue", midpoint = 0,
+    name = "Turnout Rate Change", limits = c(-0.40, 0.40)
+  ) +
+    labs(
+      title = paste(election_year, "General Election"),
+      subtitle = "Change in Voter Turnout From Previous Presidential Election"
+    ) +
+    theme_minimal() +
+    theme(
+      plot.title = element_text(size = 10, face = "bold", hjust = 0.5),
+      plot.subtitle = element_text(size = 8, hjust = 0.5),
+      legend.position = "bottom",
+      legend.text = element_text(size = 6),
+      legend.title = element_text(size = 8),
+      axis.text = element_blank(),
+      axis.ticks = element_blank(),
+      legend.key.height = unit(0.4, "cm"),
+      legend.key.width = unit(1.5, "cm")
+    )
+}
+
+election_years <- c(2024, 2020, 2016, 2012)
+
+turnout_maps <- lapply(election_years, generate_turnout_map)
+
+turnout_maps
+```
+
+| Election Year | Registered Voters | Ballots Cast | Turnout Rate (%) |
+|---------------|-------------------|--------------|------------------|
+| 2012          | 635,300           | 391,708      | 61.66            |
+| 2016          | 732,037           | 477,588      | 65.24            |
+| 2020          | 862,163           | 612,696      | 71.06            |
+| 2024          | 925,858           | 587,090      | 63.41            |
+
+The analysis of voter turnout changes over time in Travis County reveals clear trends across the general elections from 2008 to 2024. Each election cycle is accompanied by precinct-level maps visualizing turnout increases and decreases, with a gradient indicating changes relative to the previous election.  
+
+  -   **2008 to 2012**: Between these years, Travis County saw moderate shifts in voter turnout. While some urban precincts maintained consistent participation rates, a decline is observed across several rural and suburban precincts. The maps for this period highlight scattered areas of turnout decreases, particularly in precincts located on the periphery of the county. Urban precincts fared better, reflecting stronger voter engagement in central Austin.
+
+  -   **2012 to 2016**: Voter turnout increased during this period, particularly in urban precincts. Central Austin showed noticeable gains, with several precincts improving by more than 5 percentage points. Suburban areas experienced mixed trends, with some precincts seeing marginal improvements and others remaining stagnant. This shift suggests continued urban voter mobilization and growing political interest in higher-density areas.
+
+  -   **2016 to 2020**: The 2020 election marked the most significant increase in voter turnout across Travis County. The introduction of expanded early voting and vote-by-mail options during the COVID-19 pandemic likely contributed to this widespread growth. Nearly all precincts experienced turnout increases, with several urban and suburban areas recording gains exceeding 10 percentage points. Maps for this period show a consistent shift toward higher participation, reflecting an engaged electorate amid extraordinary circumstances.
+
+  -   **2020 to 2024**: Voter turnout declined in 2024 compared to the historic highs of 2020. This decrease is most evident in suburban and rural precincts, where turnout dropped by up to 5 percentage points in some areas. Central Austin precincts exhibited more stability, retaining relatively high turnout rates. The mixed trends for this period may reflect a return to pre-pandemic voting patterns, lower early voting participation, or reduced voter mobilization efforts.  
+
+Overall, the spatial analysis highlights a persistent urban-rural divide in turnout, with central Austin maintaining higher participation rates across all election cycles. Suburban and rural areas, on the other hand, experience more variability, indicating opportunities for targeted outreach and mobilization.  
+
+# Analysis of 2024 General Election Results
+
+```{r dem-precinct_map}
+
+# Plot the precinct map
+ggplot(geo_precincts) +
+  geom_sf(aes(fill = .data[[kamala_column]]), color = "black", size = 0.2) +
+  scale_fill_gradient2(
+    low = "white", high = "blue", midpoint = 0,
+    name = "Percentage of Votes",
+  ) +
+  labs(
+    title = "Percentage of Votes for Kamala D. Harris by Precinct",
+    subtitle = "Presidential / Vice Presidential Race",
+    caption = "Data Source: Election Results"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+    plot.subtitle = element_text(size = 10, hjust = 0.5),
+    axis.text = element_blank(),
+    axis.ticks = element_blank(),
+    panel.grid = element_blank(),
+    legend.position = "bottom",
+    legend.key.height = unit(0.4, "cm"),
+    legend.key.width = unit(1.5, "cm")
+  )
+```
+
+```{r rep-precinct_map}
+
+# Plot the precinct map
+ggplot(geo_precincts) +
+  geom_sf(aes(fill = .data[[trump_column]]), color = "black", size = 0.2) +
+  scale_fill_gradient2(
+    low = "white", high = "red", midpoint = 0,
+    name = "Percentage of Votes", 
+  ) +
+  labs(
+    title = "Percentage of Votes for Donald J. Trump by Precinct",
+    subtitle = "Presidential / Vice Presidential Race",
+    caption = "Data Source: Election Results"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+    plot.subtitle = element_text(size = 10, hjust = 0.5),
+    axis.text = element_blank(),
+    axis.ticks = element_blank(),
+    panel.grid = element_blank(),
+    legend.position = "bottom",
+    legend.key.height = unit(0.4, "cm"),
+    legend.key.width = unit(1.5, "cm")
+  )
+```
+
+```{r dem-rep-precinct_map}
+
+# Plot the precinct map
+ggplot(geo_precincts) +
+  geom_sf(aes(fill = .data[["Pct_Margin"]]), color = "black", size = 0.2) +
+  scale_fill_gradient2(
+    low = "red", mid = "white", high = "blue", midpoint = 0,
+    name = "Turnout Rate Change", 
+  ) +
+  labs(
+    title = "Margin of Victory for by Precinct",
+    subtitle = "Presidential / Vice Presidential Race",
+    caption = "Data Source: Election Results"
+  ) +
+  theme_minimal() +
+  theme(
+    plot.title = element_text(size = 14, face = "bold", hjust = 0.5),
+    plot.subtitle = element_text(size = 10, hjust = 0.5),
+    axis.text = element_blank(),
+    axis.ticks = element_blank(),
+    panel.grid = element_blank(),
+    legend.position = "bottom",
+    legend.key.height = unit(0.4, "cm"),
+    legend.key.width = unit(1.5, "cm")
+  )
+```
+The 2024 general election results in Travis County offer critical insights into voting behavior and political preferences at the precinct level. Analyzing the major presidential candidates' vote shares reveals a strong urban-rural divide, consistent with historical patterns observed in previous elections.  
+
+In central Austin, urban precincts demonstrated overwhelming support for Kamala Harris, the Democratic candidate. Her vote share consistently exceeded 70% in these areas, underscoring the strong Democratic base within the city. These precincts not only maintained high turnout but also recorded significant margins of victory, contributing to the overall Democratic lead in the county.  
+
+In contrast, Donald Trump, the Republican candidate, performed better in rural precincts located on the outskirts of Travis County. His vote share surpassed 60% in several rural areas, reflecting a continued Republican stronghold in low-density regions. The margin-of-victory maps highlight these rural precincts as deep red zones, with relatively larger Republican leads compared to suburban and urban areas.  
+
+Suburban precincts emerged as competitive zones in the 2024 election. These areas displayed mixed voting patterns, with narrower margins of victory compared to urban and rural precincts. Suburban precincts reported more balanced support for both candidates, suggesting that shifting demographics and evolving political dynamics played a role in making these regions more contested.  
+
+The margin-of-victory analysis provides further clarity on the polarization within Travis County. Urban areas saw significant Democratic margins, while rural areas leaned heavily Republican. The suburban regions, with smaller and more balanced margins, remain critical battlegrounds for future elections. This competitive nature underscores their importance in determining overall outcomes in the county.  
+
+In summary, the 2024 general election results reflect Travis County's diverse political landscape, characterized by strong Democratic support in urban centers, Republican dominance in rural areas, and growing competitiveness in suburban precincts. These trends highlight the need for continued analysis of voter behavior to understand the evolving dynamics within the county.
+
+# Recommendations for Political Parties
+
+## Democrats
+
+### Maintain High Turnout in Urban Precincts (High Priority)
+The findings reveal that central Austin urban precincts remain a Democratic stronghold, with turnout rates holding steady in 2024 and Kamala Harris receiving over 70% of the vote in these areas. To sustain this high level of engagement, Democrats should prioritize maintaining sufficient polling locations with minimal wait times to address potential bottlenecks during peak voting hours. Additionally, leveraging high-engagement precincts as hubs for voter mobilization will allow for targeted canvassing in less-active suburban and rural areas. However, sustaining volunteer engagement post-election cycles and the rising costs of campaign outreach in competitive counties like Travis could pose challenges. Success should be measured by ensuring consistent or increased turnout rates in these precincts, particularly during midterm elections.
+
+### Increase Competitiveness in Suburban Precincts (High Priority)
+Suburban precincts have emerged as battlegrounds, with narrower margins of victory and fluctuating turnout rates, particularly in the 2024 election. Democrats should craft localized messaging addressing suburban priorities such as affordable housing, traffic congestion, and public education, which resonate strongly in these areas. Establishing temporary suburban field offices during election cycles can facilitate direct engagement and voter registration efforts. Implementation challenges include demographic variability within suburban areas, making it difficult to develop universally resonant messaging, and opposition from well-organized Republican networks. Success metrics include reducing Republican margins to less than 5% in historically competitive suburban precincts by the next election.
+
+### Rebuild Turnout Momentum Post-Pandemic (Medium Priority)
+Turnout declined in suburban and rural precincts in 2024 compared to the record-high participation seen in 2020, likely due to the return to pre-pandemic voting patterns. Democrats should use 2020 turnout data to identify infrequent voters and launch campaigns focused on early voting and mail-in ballot options. Collaborating with nonpartisan groups to raise awareness of voting methods and address logistical barriers, such as transportation, is critical to increasing participation. Challenges include overcoming voter fatigue from high-intensity campaigns in 2020 and navigating legislative changes that restrict voting options. Success would be measured by matching or exceeding 2020 turnout levels in suburban precincts during the next presidential election.
+
+### Build Rural Engagement for Long-Term Growth (Low Priority)
+Rural precincts remain Republican-dominated, with Trump receiving over 60% of the vote in 2024, but smaller Republican margins in select precincts suggest opportunities for Democrats. To make inroads, Democrats should focus on issues like rural healthcare, broadband access, and economic development to build trust with these communities. Long-term engagement strategies, such as participation in local fairs, agricultural events, and town halls, can help establish a Democratic presence. Challenges include limited short-term returns on investment and resource competition with more competitive suburban precincts. Success metrics involve reducing Republican margins by 2–3% in rural precincts over two election cycles.
+
+## Republicans
+
+### Sustain Rural Dominance and Address Turnout Declines (High Priority)
+Rural precincts strongly supported Donald Trump in 2024, with vote shares exceeding 60% in many areas, but turnout dropped significantly compared to 2020. To address this, Republicans should advocate for expanded polling access in rural areas, including additional voting centers or mobile polling stations. Policy initiatives emphasizing rural infrastructure, agricultural subsidies, and property tax relief will further solidify support in these regions. Challenges include maintaining voter interest in non-presidential elections and resistance to changes in traditional voting practices. Success metrics include increasing rural turnout by at least 3 percentage points in the next general election.
+
+### Compete Effectively in Suburban Precincts (High Priority)
+Suburban precincts, which demonstrated narrower vote margins in 2024, are critical battlegrounds. Republicans should craft messaging around economic stability, public safety, and school choice to appeal to suburban moderates and independents. Community events tailored to younger families and first-time voters can enhance Republican appeal in these areas. Demographic shifts favoring Democrats, such as the influx of younger and more diverse populations, pose a challenge, along with countering narratives of urban encroachment into suburban precincts. Success should be defined as retaining or increasing Republican vote share by at least 5% in these precincts.
+
+### Address Turnout Challenges in Suburban and Rural Areas (Medium Priority)
+Turnout in suburban and rural areas saw declines in the 2024 election, with some precincts experiencing drops of up to 5 percentage points compared to 2020. Republicans should focus on boosting early voting participation by streamlining processes and ensuring adequate infrastructure in rural precincts. Partnering with local churches and community organizations can help mobilize voters, particularly in rural areas where community-based outreach is effective. Potential challenges include navigating legislative restrictions on voting mechanisms and logistical difficulties in sparsely populated precincts. Success metrics include restoring 2020 turnout levels in these areas by 2028.
+
+### Expand Appeal to Younger Voters in Suburban Precincts (Low Priority)
+The growing presence of younger voters in suburban areas offers an opportunity for Republicans to expand their base, though they currently underperform with this demographic. Digital-first campaigns that promote Republican policies on entrepreneurship, tax incentives, and education could resonate with younger professionals. Challenges include overcoming perceptions of the Republican Party as less appealing to progressive demographics and competing with Democrats’ stronger digital engagement strategies. Success metrics include increasing Republican vote share among under-40 voters in suburban precincts by 5–10% over the next two election cycles.
+
+# Conclusion
+
+The analysis of voter turnout and electoral trends in Travis County from 2008 to 2024 highlights significant insights into the dynamics of voter behavior across urban, suburban, and rural precincts. Central Austin precincts have consistently demonstrated high levels of voter engagement, with urban areas forming the backbone of Democratic support. However, suburban precincts, characterized by their fluctuating turnout rates and increasingly narrow margins, have emerged as critical battlegrounds for both parties. Rural precincts, while continuing to strongly support Republican candidates, experienced notable turnout declines, reflecting an opportunity for targeted re-engagement strategies.
+
+The findings emphasize the importance of tailored outreach and policy efforts to address disparities in voter engagement. For Democrats, sustaining high turnout in urban areas and leveraging suburban competitiveness are key to maintaining electoral momentum. Republicans, on the other hand, should prioritize stabilizing turnout in rural precincts and crafting policies that resonate with suburban voters to counter shifting demographics. Both parties must address the post-pandemic decline in turnout by improving accessibility and voter mobilization efforts, particularly in underperforming precincts.
+
+As Travis County continues to evolve demographically and politically, the intersection of effective voter engagement strategies and localized policymaking will determine future electoral outcomes. The persistent urban-rural divide and the growing importance of suburban precincts underscore the need for ongoing analysis and adaptable strategies. Policymakers, community leaders, and campaign organizers must use data-driven approaches to strengthen voter participation, ensuring the representation of diverse voices in the democratic process.
+
+Looking ahead, bridging geographic and demographic divides will be essential for fostering broader electoral participation. By addressing regional disparities and implementing informed outreach efforts, stakeholders can contribute to a more inclusive and representative electoral landscape in Travis County.
